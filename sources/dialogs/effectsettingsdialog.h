@@ -41,7 +41,7 @@ class EffectSettingsDialog : public QDialog
 {
     Q_OBJECT
 public:
-    explicit EffectSettingsDialog(const QImage* img, const QImage* markup, EffectWithSettings* effectWithSettings, QWidget *parent = 0);
+    explicit EffectSettingsDialog(const QRect& selection, const QImage* img, const QImage* markup, EffectWithSettings* effectWithSettings, QWidget *parent = 0);
     ~EffectSettingsDialog();
     
     QImage getChangedImage();
@@ -91,6 +91,7 @@ private:
     QGraphicsScene* mPreviewScene;
     double zoomFactor = 1.;
 
+    QRect mSelection;
     const QImage* mSourceImage;
     const QImage* mMarkupImage;
     QImage mImage;

@@ -124,7 +124,7 @@ int DataSingleton::addScriptActionHandler(ScriptModel* scriptModel, const Functi
 {
     int result = mEffectsHandlers.size();
 
-    mEffectsHandlers.push_back(functionInfo.parameters.size() > 1
+    mEffectsHandlers.push_back((functionInfo.parameters.size() > 1 + functionInfo.selectionAware() + functionInfo.usesMarkup())
         ? static_cast<AbstractEffect*>(new ScriptEffectWithSettings(scriptModel, functionInfo))
         : new ScriptEffect(scriptModel, functionInfo));
 

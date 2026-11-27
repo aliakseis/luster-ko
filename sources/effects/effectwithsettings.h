@@ -49,7 +49,7 @@ public:
     virtual AbstractEffectSettings* getSettingsWidget() = 0;
     virtual QWidget* getConsoleWidget() { return nullptr; }
 
-    virtual void convertImage(const QImage* source, const QImage* markup, QImage& image, const QVariantList& matrix, std::weak_ptr<EffectRunCallback> callback = {}) = 0;
+    virtual void convertImage(const QRect& selection, const QImage* source, const QImage* markup, QImage& image, const QVariantList& matrix, std::weak_ptr<EffectRunCallback> callback = {}) = 0;
 };
 
 #endif // CONVOLUTIONMATRIXEFFECT_H

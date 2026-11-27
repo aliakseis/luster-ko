@@ -102,7 +102,12 @@ public:
 
         mFuture = QtConcurrent::run([this, dlg]() {
             QImage result;
-            dlg->mEffectWithSettings->convertImage(dlg->mSourceImage, dlg->mMarkupImage, result, dlg->mSettingsWidget->getEffectSettings(),
+            dlg->mEffectWithSettings->convertImage(
+                dlg->mSelection,
+                dlg->mSourceImage, 
+                dlg->mMarkupImage, 
+                result, 
+                dlg->mSettingsWidget->getEffectSettings(),
                 mEffectRunCallback);
             return result;
             }),
@@ -159,9 +164,11 @@ public:
     void interrupt() { mEffectRunCallback->interrupt(); }
 };
 
-EffectSettingsDialog::EffectSettingsDialog(const QImage* img, const QImage* markup,
+EffectSettingsDialog::EffectSettingsDialog(const QRect& selection, const QImage* img, const QImage* markup,
     EffectWithSettings* effectWithSettings, QWidget *parent) :
-    QDialog(parent? parent : GetMainWindow()), mEffectWithSettings(effectWithSettings), 
+    QDialog(parent? parent : GetMainWindow()), 
+        mEffectWithSettings(effectWithSettings),
+        mSelection(selection),
         mSourceImage(img), mMarkupImage(markup)
 {
     mSettingsWidget = effectWithSettings->getSettingsWidget();

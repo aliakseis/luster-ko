@@ -24,13 +24,15 @@ static QMainWindow* GetMainWindow()
 
 ImageArea* ScriptEffect::applyEffect(ImageArea* imageArea)
 {
+    const auto selection = imageArea? imageArea->getSelectionRect() : QRect();
+
     // 1) Prepare undo & args exactly as before
     makeUndoCommand(imageArea);
 
     QVariantList args;
     if (imageArea) {
         if (mFunctionInfo.selectionAware())
-            args << imageArea->getSelectionRect();
+            args << selection;
         args << *(imageArea->getImage());
         if (mFunctionInfo.usesMarkup())
             args << *(imageArea->getMarkup());

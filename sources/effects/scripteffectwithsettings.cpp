@@ -27,9 +27,13 @@ QWidget* ScriptEffectWithSettings::getConsoleWidget()
     return res;
 }
 
-void ScriptEffectWithSettings::convertImage(const QImage* source, const QImage* markup, QImage& image, const QVariantList& matrix, std::weak_ptr<EffectRunCallback> callback)
+void ScriptEffectWithSettings::convertImage(const QRect& selection, const QImage* source, const QImage* markup, QImage& image, const QVariantList& matrix, std::weak_ptr<EffectRunCallback> callback)
 {
     QVariantList args;
+    if (mFunctionInfo.selectionAware())
+    {
+        args << selection;
+    }
     if (source)
     {
         args << *source;
