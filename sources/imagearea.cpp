@@ -852,3 +852,10 @@ bool ImageArea::isMarkupMode()
 {
     return DataSingleton::Instance()->isMarkupMode();
 }
+
+QRect ImageArea::getSelectionRect() const
+{
+    if (mInstrumentsHandlers.size() <= CURSOR) return QRect();
+    const auto* selection = qobject_cast<const SelectionInstrument*>(mInstrumentsHandlers[CURSOR]);
+    return selection && selection->hasSelection() ? selection->selectionRect() : QRect();
+}

@@ -96,6 +96,7 @@ public:
     QString getFileName() { return (mFilePath.isEmpty() ? mFilePath :
                                     mFilePath.split('/').last()); }
     QImage* getImage() { return &mImage; }
+    QRect getSelectionRect() const;
     void setImage(const QImage &image) { mImage = image; }
     QImage* getMarkup() { return &mMarkup; }
     void setMarkup(const QImage& image) { mMarkup = image; }

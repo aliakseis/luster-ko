@@ -29,6 +29,8 @@ ImageArea* ScriptEffect::applyEffect(ImageArea* imageArea)
 
     QVariantList args;
     if (imageArea) {
+        if (mFunctionInfo.selectionAware())
+            args << imageArea->getSelectionRect();
         args << *(imageArea->getImage());
         if (mFunctionInfo.usesMarkup())
             args << *(imageArea->getMarkup());

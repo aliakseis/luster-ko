@@ -287,6 +287,11 @@ py::object convertQVariantToPyObject(const QVariant& var)
         QImage image = var.value<QImage>();
         return qimage_to_nparray(image);  // Returns a py::array for an image.
     }
+    if (var.canConvert<QRect>()) {
+        QRect r = var.toRect();
+        if (!r.isValid()) return py::none();
+        return py::make_tuple(r.x(), r.y(), r.width(), r.height());
+    }
     // Handle fundamental types.
     if (var.type() == QMetaType::Int)
         return py::cast(var.toInt());

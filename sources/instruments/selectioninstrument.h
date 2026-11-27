@@ -39,6 +39,9 @@ class SelectionInstrument : public AbstractSelection
 public:
     explicit SelectionInstrument(QObject *parent = 0);
 
+    bool hasSelection() const { return mIsSelectionExists; }
+    QRect selectionRect() const { return QRect(mTopLeftPoint, mBottomRightPoint).normalized(); }
+
     /**
      * @brief Clears background image at selection area.
      *

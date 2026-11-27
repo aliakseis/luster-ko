@@ -18,14 +18,26 @@ struct FunctionInfo {
     QString signature;
     QString doc;
     std::vector<ParameterInfo> parameters;
-
+    
+    bool selectionAware() const
+    {
+        if (parameters.size() < 2)
+            return false;
+        return parameters[0].annotation == "<class 'tuple'>" && parameters[1].annotation == "<class 'numpy.ndarray'>";
+    }
     bool isCreatingFunction() const
     {
-        return parameters.empty() || parameters[0].annotation != "<class 'numpy.ndarray'>";
+        if (parameters.empty())
+            return false;
+        const int imageIndex = (parameters[0].annotation == "<class 'tuple'>") ? 1 : 0;
+        return parameters.size() <= imageIndex || parameters[imageIndex].annotation != "<class 'numpy.ndarray'>";
     }
     bool usesMarkup() const
     {
-        return parameters.size() > 1 && parameters[1].annotation == "<class 'numpy.ndarray'>";
+        if (parameters.size() < 2)
+            return false;
+        const int markupIndex = (parameters[0].annotation == "<class 'tuple'>") ? 2 : 1;
+        return parameters.size() > markupIndex && parameters[markupIndex].annotation == "<class 'numpy.ndarray'>";
     }
 
 };
