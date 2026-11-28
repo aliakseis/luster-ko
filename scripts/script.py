@@ -210,8 +210,6 @@ def generate_plasma(width: int = 800, height: int = 800) -> np.ndarray:
     plasma = cv2.normalize(Z, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     return cv2.applyColorMap(plasma, cv2.COLORMAP_TWILIGHT)
 
-
-
 def superpixel_contours(image:np.ndarray, n_segments: int=200, compactness: float=10.0):
     """
     Generate black superpixel contours on white background.
@@ -235,6 +233,61 @@ def superpixel_contours(image:np.ndarray, n_segments: int=200, compactness: floa
     out[boundaries] = 0
 
     return out
+
+def superpixel_contours_cv(image: np.ndarray, n_segments: int = 200, compactness: float = 10.0) -> np.ndarray:
+    """
+    Generate black superpixel contours on white background using base OpenCV.
+    Works for grayscale, RGB, or RGBA images of any dtype.
+    """
+    h, w = image.shape[:2]
+    num_pixels = h * w
+
+    # 1. Ensure K is valid (1 <= K <= num_pixels)
+    k = int(max(1, min(n_segments, num_pixels)))
+
+    # 2. Normalize image dtype to uint8 before color conversion
+    if image.dtype != np.uint8:
+        if np.issubdtype(image.dtype, np.floating) and image.max() <= 1.0:
+            img_u8 = (image * 255).astype(np.uint8)
+        else:
+            img_u8 = np.clip(image, 0, 255).astype(np.uint8)
+    else:
+        img_u8 = image
+
+    # 3. Ensure strictly 3 channels (handles Grayscale and RGBA)
+    if img_u8.ndim == 2:
+        img_3ch = cv2.cvtColor(img_u8, cv2.COLOR_GRAY2RGB)
+    elif img_u8.shape[2] == 4:
+        img_3ch = cv2.cvtColor(img_u8, cv2.COLOR_RGBA2RGB)
+    else:
+        img_3ch = img_u8[:, :, :3]
+
+    img_lab = cv2.cvtColor(img_3ch, cv2.COLOR_RGB2Lab).astype(np.float32)
+
+    # 4. Build 5D feature vectors and force strict float32 (CV_32F)
+    grid_y, grid_x = np.mgrid[0:h, 0:w]
+    step = np.sqrt(num_pixels / k)
+    spatial_weight = np.float32(compactness / step)
+
+    features = np.empty((num_pixels, 5), dtype=np.float32)
+    features[:, :3] = img_lab.reshape(-1, 3)
+    features[:, 3] = grid_x.ravel() * spatial_weight
+    features[:, 4] = grid_y.ravel() * spatial_weight
+
+    # 5. Cluster with built-in OpenCV K-Means
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 10, 1.0)
+    _, labels, _ = cv2.kmeans(features, k, None, criteria, 1, cv2.KMEANS_PP_CENTERS)
+    labels = labels.reshape(h, w)
+
+    # 6. Find boundaries via pixel neighbor shifts
+    boundaries = np.zeros((h, w), dtype=bool)
+    boundaries[:-1, :] |= (labels[:-1, :] != labels[1:, :])
+    boundaries[:, :-1] |= (labels[:, :-1] != labels[:, 1:])
+
+    out = np.full((h, w), 255, dtype=np.uint8)
+    out[boundaries] = 0
+    return out
+
 
 def inpaint_image(img: np.ndarray,
                   mask: np.ndarray,
@@ -263,3 +316,134 @@ def inpaint_image(img: np.ndarray,
     mask = (mask < ((m_min + m_max) / 2)).astype(np.uint8) * 255
 
     return cv2.inpaint(img, mask, radius, method)
+
+def object_contour(selection: tuple, image: np.ndarray) -> np.ndarray:
+    """Extracts an object contour using GrabCut initialized by the selection.
+
+    Args:
+        selection (tuple): Selection rectangle (x, y, width, height) in image coordinates.
+        image (np.ndarray): Full input image, RGB or RGBA.
+
+    Returns:
+        np.ndarray: Original image with the estimated object contour highlighted.
+    """
+
+    if selection is None:
+        return image.copy()
+
+    if image is None or image.size == 0:
+        return image
+
+    x, y, w, h = map(int, selection)
+
+    img_h, img_w = image.shape[:2]
+
+    # Clip selection to image boundaries.
+    x0 = max(0, x)
+    y0 = max(0, y)
+    x1 = min(img_w, x + w)
+    y1 = min(img_h, y + h)
+
+    w = x1 - x0
+    h = y1 - y0
+
+    if w < 3 or h < 3:
+        return image.copy()
+
+    # GrabCut requires a 3-channel image.
+    rgb = image[:, :, :3].copy()
+
+    # Convert RGB to BGR for OpenCV.
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+    # Initialize the GrabCut mask.
+    mask = np.full((img_h, img_w), cv2.GC_BGD, dtype=np.uint8)
+
+    # Everything inside the selection is initially probable foreground.
+    mask[y0:y1, x0:x1] = cv2.GC_PR_FGD
+
+    # A thin border inside the selection is treated as background.
+    border = max(1, min(w, h) // 20)
+
+    if w > border * 2 and h > border * 2:
+        mask[y0:y0 + border, x0:x1] = cv2.GC_BGD
+        mask[y1 - border:y1, x0:x1] = cv2.GC_BGD
+        mask[y0:y1, x0:x0 + border] = cv2.GC_BGD
+        mask[y0:y1, x1 - border:x1] = cv2.GC_BGD
+
+    # Mark a central region as definite foreground to help initialization.
+    core_margin_x = max(border + 1, w // 5)
+    core_margin_y = max(border + 1, h // 5)
+
+    cx0 = min(x1 - 1, x0 + core_margin_x)
+    cy0 = min(y1 - 1, y0 + core_margin_y)
+    cx1 = max(cx0 + 1, x1 - core_margin_x)
+    cy1 = max(cy0 + 1, y1 - core_margin_y)
+
+    if cx1 > cx0 and cy1 > cy0:
+        mask[cy0:cy1, cx0:cx1] = cv2.GC_FGD
+
+    # Run GrabCut.
+    bg_model = np.zeros((1, 65), dtype=np.float64)
+    fg_model = np.zeros((1, 65), dtype=np.float64)
+
+    try:
+        cv2.grabCut(
+            bgr,
+            mask,
+            None,
+            bg_model,
+            fg_model,
+            5,
+            cv2.GC_INIT_WITH_MASK
+        )
+    except cv2.error:
+        return image.copy()
+
+    # Extract the foreground mask.
+    foreground = np.where(
+        (mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD),
+        255,
+        0
+    ).astype(np.uint8)
+
+    # Restrict foreground to the selected area.
+    roi_mask = np.zeros_like(foreground)
+    roi_mask[y0:y1, x0:x1] = 255
+    foreground = cv2.bitwise_and(foreground, roi_mask)
+
+    # Extract external contours.
+    contours, _ = cv2.findContours(
+        foreground,
+        cv2.RETR_EXTERNAL,
+        cv2.CHAIN_APPROX_NONE
+    )
+
+    if not contours:
+        return image.copy()
+
+    # Keep the largest contour.
+    contour = max(contours, key=cv2.contourArea)
+
+    if cv2.contourArea(contour) < 10:
+        return image.copy()
+
+    # Draw contour over the original image.
+    result = image.copy()
+
+    # Ensure output has at least 3 channels for drawing.
+    if result.ndim == 2:
+        result = cv2.cvtColor(result, cv2.COLOR_GRAY2RGB)
+
+    contour_color = (0, 255, 0)  # RGB green
+
+    cv2.drawContours(
+        result,
+        [contour],
+        -1,
+        contour_color,
+        thickness=2,
+        lineType=cv2.LINE_AA
+    )
+
+    return result
