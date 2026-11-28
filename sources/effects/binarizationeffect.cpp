@@ -33,6 +33,7 @@ BinarizationEffect::BinarizationEffect(QObject *parent) :
 
 ImageArea* BinarizationEffect::applyEffect(ImageArea* imageArea)
 {
+    imageArea->clearSelection();
     makeUndoCommand(imageArea);
 
     // TODO: add dialog for setting parameters

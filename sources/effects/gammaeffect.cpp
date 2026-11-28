@@ -35,6 +35,7 @@ GammaEffect::GammaEffect(QObject *parent) :
 
 ImageArea* GammaEffect::applyEffect(ImageArea* imageArea)
 {
+    imageArea->clearSelection();
     makeUndoCommand(imageArea);
 
     // TODO: add dialog for setting parameters

@@ -36,8 +36,13 @@ EffectWithSettings::EffectWithSettings(QObject *parent) :
 
 ImageArea* EffectWithSettings::applyEffect(ImageArea* imageArea)
 {
+    const auto selection = imageArea ? imageArea->getSelectionRect() : QRect();
+
+    if (imageArea)
+        imageArea->clearSelection();
+
     EffectSettingsDialog dlg(
-        imageArea ? imageArea->getSelectionRect() : QRect{},
+        selection,
         imageArea? imageArea->getImage() : nullptr,
         imageArea ? imageArea->getMarkup() : nullptr,
         this);

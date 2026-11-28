@@ -27,6 +27,8 @@ ImageArea* ScriptEffect::applyEffect(ImageArea* imageArea)
     const auto selection = imageArea? imageArea->getSelectionRect() : QRect();
 
     // 1) Prepare undo & args exactly as before
+    if (imageArea)
+        imageArea->clearSelection();
     makeUndoCommand(imageArea);
 
     QVariantList args;
