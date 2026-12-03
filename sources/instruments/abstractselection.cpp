@@ -84,9 +84,9 @@ void AbstractSelection::mousePressEvent(QMouseEvent *event, ImageArea &imageArea
             return;
         }
         else if (pos.x() >= bottomRightPoint.x() &&
-            pos.x() <= bottomRightPoint.x() + 6 &&
+            pos.x() <= bottomRightPoint.x() + RESIZE_HANDLE_DIM &&
             pos.y() >= bottomRightPoint.y() &&
-            pos.y() <= bottomRightPoint.y() + 6)
+            pos.y() <= bottomRightPoint.y() + RESIZE_HANDLE_DIM)
         {
             if (!mIsSelectionAdjusting)
             {
@@ -261,9 +261,9 @@ void AbstractSelection::updateCursor(QMouseEvent *event, ImageArea &imageArea)
             imageArea.setCursor(Qt::SizeAllCursor);
         }
         else if (pos.x() >= bottomRightPoint.x() &&
-            pos.x() <= bottomRightPoint.x() + 6 &&
+            pos.x() <= bottomRightPoint.x() + RESIZE_HANDLE_DIM &&
             pos.y() >= bottomRightPoint.y() &&
-            pos.y() <= bottomRightPoint.y() + 6)
+            pos.y() <= bottomRightPoint.y() + RESIZE_HANDLE_DIM)
         {
             imageArea.setCursor(Qt::SizeFDiagCursor);
         }

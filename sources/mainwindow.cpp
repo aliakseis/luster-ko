@@ -1043,7 +1043,7 @@ void MainWindow::updateRecentFileActions()
     QStringList cleaned;
     cleaned.reserve(files.size());
 
-    for (const QString& f : files) {
+    for (const QString& f : qAsConst(files)) {
         if (QFile::exists(f))
             cleaned << f;
     }

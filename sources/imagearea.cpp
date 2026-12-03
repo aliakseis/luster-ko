@@ -398,7 +398,8 @@ void ImageArea::rotateImage(bool flag)
     transform.rotate(flag? 90 : -90);
     setImage(getImage()->transformed(transform));
     setMarkup(getMarkup()->transformed(transform));
-    resize(getImage()->rect().right() * mZoomFactor + 6, getImage()->rect().bottom() * mZoomFactor + 6);
+    resize(getImage()->rect().right() * mZoomFactor + RESIZE_HANDLE_DIM, 
+        getImage()->rect().bottom() * mZoomFactor + RESIZE_HANDLE_DIM);
     update();
     setEdited(true);
     clearSelection();
@@ -440,10 +441,10 @@ void ImageArea::mousePressEvent(QMouseEvent *event)
     const auto pos = event->pos() / getZoomFactor();
 
     if(event->button() == Qt::LeftButton &&
-        pos.x() < mImage.rect().right() + 6 &&
+        pos.x() < mImage.rect().right() + RESIZE_HANDLE_DIM &&
         pos.x() > mImage.rect().right() &&
         pos.y() > mImage.rect().bottom() &&
-        pos.y() < mImage.rect().bottom() + 6)
+        pos.y() < mImage.rect().bottom() + RESIZE_HANDLE_DIM)
     {
         mIsResize = true;
         mIsSavedBeforeResize = false;
@@ -475,10 +476,10 @@ void ImageArea::mouseMoveEvent(QMouseEvent *event)
         update();
         emit sendNewImageSize(mImage.size());
     }
-    else if(pos.x() < mImage.rect().right() + 6 &&
+    else if(pos.x() < mImage.rect().right() + RESIZE_HANDLE_DIM &&
         pos.x() > mImage.rect().right() &&
         pos.y() > mImage.rect().bottom() &&
-        pos.y() < mImage.rect().bottom() + 6)
+        pos.y() < mImage.rect().bottom() + RESIZE_HANDLE_DIM)
     {
         setCursor(Qt::SizeFDiagCursor);
         if (qobject_cast<AbstractSelection*>(mInstrumentHandler))
@@ -600,7 +601,7 @@ void ImageArea::paintEvent(QPaintEvent *event)
     painter.setPen(Qt::NoPen);
     painter.setBrush(QBrush(Qt::black));
     auto start = mImage.rect().size() * mZoomFactor;
-    painter.drawRect(QRect(start.width(), start.height(), 6, 6));
+    painter.drawRect(QRect(start.width(), start.height(), RESIZE_HANDLE_DIM, RESIZE_HANDLE_DIM));
 }
 
 void ImageArea::restoreCursor()
@@ -692,7 +693,8 @@ bool ImageArea::setZoom(qreal zoomFactor)
 
 void ImageArea::fixSize(bool cleanUp /*= false*/)
 {
-    resize(mImage.width() * mZoomFactor + 6, mImage.height() * mZoomFactor + 6);
+    resize(mImage.width() * mZoomFactor + RESIZE_HANDLE_DIM, 
+        mImage.height() * mZoomFactor + RESIZE_HANDLE_DIM);
     if (cleanUp)
     {
         emit sendNewImageSize(mImage.size());

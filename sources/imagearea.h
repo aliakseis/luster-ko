@@ -39,6 +39,8 @@ class UndoCommand;
 class AbstractInstrument;
 class AbstractEffect;
 
+enum { RESIZE_HANDLE_DIM = 6 };
+
 /**
  * @brief Base class which contains view image and controller for painting
  *
