@@ -146,30 +146,6 @@ becomes a menu item automatically.
 
 The scripting system determines function behavior entirely from parameter types.
 
-## Image Processing Function
-
-```python
-def blur_image(
-    image: numpy.ndarray,
-    radius: float = 5.0
-):
-    ...
-```
-
-Detected as:
-
-```cpp
-parameters[0].annotation == "<class 'numpy.ndarray'>"
-```
-
-Result:
-
-* Receives current image
-* Appears under image effects
-* Operates on existing content
-
----
-
 ## Image Creation Function
 
 ```python
@@ -199,6 +175,27 @@ Result:
 * Opens result in a new tab
 
 ---
+
+## Image Processing Function
+
+Requires an existing image. Example:
+
+```python
+def blur_image(
+    image: numpy.ndarray,
+    radius: float = 5.0
+):
+    ...
+```
+
+Result:
+
+* Receives current image
+* Appears under image effects
+* Operates on existing content
+
+---
+
 
 # Optional Selection
 
