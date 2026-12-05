@@ -180,21 +180,16 @@ def generate_mandelbrot(
     ...
 ```
 
-Detected as:
+Detected via:
 
 ```cpp
-parameters.empty() ||
-parameters[0].annotation != "<class 'numpy.ndarray'>"
-```
-
-via:
-
-```cpp
-bool isCreatingFunction() const
-{
-    return parameters.empty()
-        || parameters[0].annotation != "<class 'numpy.ndarray'>";
-}
+    bool isCreatingFunction() const
+    {
+        if (parameters.empty())
+            return false;
+        const int imageIndex = (parameters[0].annotation == "<class 'tuple'>") ? 1 : 0;
+        return parameters.size() <= imageIndex || parameters[imageIndex].annotation != "<class 'numpy.ndarray'>";
+    }
 ```
 
 Result:
@@ -202,6 +197,46 @@ Result:
 * Creates a new image
 * Does not require an existing image
 * Opens result in a new tab
+
+---
+
+# Optional Selection
+
+It is the first parameter when present. Detected via:
+
+```cpp
+    bool selectionAware() const
+    {
+        if (parameters.size() < 2)
+            return false;
+        return parameters[0].annotation == "<class 'tuple'>" && parameters[1].annotation == "<class 'numpy.ndarray'>";
+    }
+```
+
+Example:
+
+```python
+def object_contour(selection: tuple, image: np.ndarray) -> np.ndarray:
+    """Extracts an object contour using GrabCut initialized by the selection.
+
+    Args:
+        selection (tuple): Selection rectangle (x, y, width, height) in image coordinates.
+        image (np.ndarray): Full input image, RGB or RGBA.
+
+    Returns:
+        np.ndarray: Original image with the estimated object contour highlighted.
+    """
+
+    if selection is None:
+        return image.copy()
+
+    if image is None or image.size == 0:
+        return image
+
+    x, y, w, h = map(int, selection)
+
+    img_h, img_w = image.shape[:2]
+```
 
 ---
 
@@ -238,18 +273,19 @@ Markup support is determined automatically from the function signature.
 Implementation:
 
 ```cpp
-bool usesMarkup() const
-{
-    return parameters.size() > 1 &&
-           parameters[1].annotation ==
-           "<class 'numpy.ndarray'>";
-}
+    bool usesMarkup() const
+    {
+        if (parameters.size() < 2)
+            return false;
+        const int markupIndex = (parameters[0].annotation == "<class 'tuple'>") ? 2 : 1;
+        return parameters.size() > markupIndex && parameters[markupIndex].annotation == "<class 'numpy.ndarray'>";
+    }
 ```
 
 A function uses markup when:
 
-* Parameter #1 is the image
-* Parameter #2 is another NumPy array
+* Parameter #1 or #2 is the image
+* Parameter #2 or #3 is another NumPy array
 
 Example:
 
@@ -271,6 +307,9 @@ When an effect executes:
 
 ```cpp
 QVariantList args;
+
+if (mFunctionInfo.selectionAware())
+    args << selection;
 
 args << image;
 
