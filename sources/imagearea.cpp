@@ -551,38 +551,38 @@ void ImageArea::paintEvent(QPaintEvent *event)
             secondary.fill(Qt::color0);
 
             // Build masks
-        for (int y = 0; y < mMarkup.height(); ++y)
-        {
-            const uchar* src = mMarkup.constScanLine(y);
-            uchar* dstPrimary = primary.scanLine(y);
-            uchar* dstSecondary = secondary.scanLine(y);
-
-            for (int x = 0; x < mMarkup.width(); ++x)
+            for (int y = 0; y < mMarkup.height(); ++y)
             {
-                uchar v = src[x];
+                const uchar* src = mMarkup.constScanLine(y);
+                uchar* dstPrimary = primary.scanLine(y);
+                uchar* dstSecondary = secondary.scanLine(y);
 
-                if (v >= 0x40)
+                for (int x = 0; x < mMarkup.width(); ++x)
                 {
-                    dstPrimary[x >> 3] |= (0x80 >> (x & 7));   // set bit -> white -> inside mask
-                }
-                if (v < 0x40 || v >= 0xC0)
-                {
-                    dstSecondary[x >> 3] |= (0x80 >> (x & 7));   // set bit -> white -> inside mask
+                    uchar v = src[x];
+
+                    if (v >= 0x40)
+                    {
+                        dstPrimary[x >> 3] |= (0x80 >> (x & 7));   // set bit -> white -> inside mask
+                    }
+                    if (v < 0x40 || v >= 0xC0)
+                    {
+                        dstSecondary[x >> 3] |= (0x80 >> (x & 7));   // set bit -> white -> inside mask
+                    }
                 }
             }
-        }
 
             painter.setOpacity(1.0 - markupTransparency / 100.0);
 
             {
                 // Convert monochrome mask to a QBitmap and then QRegion:
                 QBitmap bitmapMask = QBitmap::fromImage(primary);
-            QRegion clipRegion(bitmapMask);
+                QRegion clipRegion(bitmapMask);
 
-            painter.setClipRegion(clipRegion);
+                painter.setClipRegion(clipRegion);
 
-            painter.fillRect(mImage.rect(), DataSingleton::Instance()->getPrimaryColor());
-        }
+                painter.fillRect(mImage.rect(), DataSingleton::Instance()->getPrimaryColor());
+            }
 
             {
                 // Convert monochrome mask to a QBitmap and then QRegion:
