@@ -317,26 +317,41 @@ def inpaint_image(img: np.ndarray,
 
     return cv2.inpaint(img, mask, radius, method)
 
-def object_contour(selection: tuple, image: np.ndarray) -> np.ndarray:
-    """Extracts an object contour using GrabCut initialized by the selection.
+def object_contour(
+    selection: tuple,
+    image: np.ndarray,
+    markup: np.ndarray,
+    thickness: int = 2
+) -> np.ndarray:
+    """Extracts an object contour using GrabCut and draws it onto the markup layer.
 
     Args:
         selection (tuple): Selection rectangle (x, y, width, height) in image coordinates.
         image (np.ndarray): Full input image, RGB or RGBA.
+        markup (np.ndarray): Existing grayscale markup layer.
+        thickness (int): Contour line thickness in pixels (-1 fills the entire object).
 
     Returns:
-        np.ndarray: Original image with the estimated object contour highlighted.
+        np.ndarray: Updated grayscale markup layer with the object contour added.
     """
-
-    if selection is None:
-        return image.copy()
-
     if image is None or image.size == 0:
-        return image
-
-    x, y, w, h = map(int, selection)
+        if markup is not None and markup.size > 0:
+            return np.ascontiguousarray(markup, dtype=np.uint8)
+        return np.zeros((1, 1), dtype=np.uint8)
 
     img_h, img_w = image.shape[:2]
+
+    # Ensure we have a contiguous 2D uint8 grayscale array for OpenCV.
+    if markup is None or markup.size == 0:
+        result_markup = np.zeros((img_h, img_w), dtype=np.uint8)
+    else:
+        base_markup = markup[:, :, 0] if markup.ndim == 3 else markup
+        result_markup = np.ascontiguousarray(base_markup, dtype=np.uint8).copy()
+
+    if selection is None:
+        return result_markup
+
+    x, y, w, h = map(int, selection)
 
     # Clip selection to image boundaries.
     x0 = max(0, x)
@@ -348,13 +363,14 @@ def object_contour(selection: tuple, image: np.ndarray) -> np.ndarray:
     h = y1 - y0
 
     if w < 3 or h < 3:
-        return image.copy()
+        return result_markup
 
-    # GrabCut requires a 3-channel image.
-    rgb = image[:, :, :3].copy()
-
-    # Convert RGB to BGR for OpenCV.
-    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    # GrabCut requires a contiguous 3-channel BGR image.
+    if image.ndim == 2:
+        bgr = cv2.cvtColor(np.ascontiguousarray(image), cv2.COLOR_GRAY2BGR)
+    else:
+        rgb = np.ascontiguousarray(image[:, :, :3])
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
 
     # Initialize the GrabCut mask.
     mask = np.full((img_h, img_w), cv2.GC_BGD, dtype=np.uint8)
@@ -398,7 +414,7 @@ def object_contour(selection: tuple, image: np.ndarray) -> np.ndarray:
             cv2.GC_INIT_WITH_MASK
         )
     except cv2.error:
-        return image.copy()
+        return result_markup
 
     # Extract the foreground mask.
     foreground = np.where(
@@ -420,30 +436,23 @@ def object_contour(selection: tuple, image: np.ndarray) -> np.ndarray:
     )
 
     if not contours:
-        return image.copy()
+        return result_markup
 
     # Keep the largest contour.
     contour = max(contours, key=cv2.contourArea)
 
     if cv2.contourArea(contour) < 10:
-        return image.copy()
+        return result_markup
 
-    # Draw contour over the original image.
-    result = image.copy()
-
-    # Ensure output has at least 3 channels for drawing.
-    if result.ndim == 2:
-        result = cv2.cvtColor(result, cv2.COLOR_GRAY2RGB)
-
-    contour_color = (0, 255, 0)  # RGB green
-
+    # Draw white (255) contour onto the grayscale markup layer.
     cv2.drawContours(
-        result,
+        result_markup,
         [contour],
         -1,
-        contour_color,
-        thickness=2,
-        lineType=cv2.LINE_AA
+        128,
+        thickness=thickness,
+        lineType=cv2.LINE_8
     )
 
-    return result
+    #print(f"DEBUG: contours={len(contours)}, shape={result_markup.shape}, dtype={result_markup.dtype}, non_zero={np.count_nonzero(result_markup)}")
+    return result_markup
