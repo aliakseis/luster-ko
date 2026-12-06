@@ -233,7 +233,6 @@ void ImageArea::initializeImage()
 
 void ImageArea::open()
 {
-    QString fileName(mFilePath);
     QFileDialog dialog(this, tr("Open image..."), "", mOpenFilter);
     QString prevPath = DataSingleton::Instance()->getLastFilePath();
 

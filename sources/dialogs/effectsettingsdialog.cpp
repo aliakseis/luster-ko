@@ -45,7 +45,8 @@
 
 #include <QEventLoop>
 #include <QFuture>
-#include <QtConcurrent>
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
 
 #include <QLabel>
 

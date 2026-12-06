@@ -48,9 +48,11 @@
 #include <QtCore/QMap>
 #include <QSettings>
 #include <QFileInfo>
-#include <QtConcurrent>
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
 #include <QFontDatabase>
 #include <QSlider>
+#include <QMimeData>
 
 #undef slots
 

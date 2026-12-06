@@ -8,7 +8,7 @@
 
 #include <QFuture>
 #include <QFutureWatcher>
-#include <QtConcurrent>
+#include <QtConcurrentRun>
 #include <QApplication>
 #include <QMainWindow>
 
