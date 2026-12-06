@@ -862,15 +862,6 @@ QVariant ScriptModelImpl::callFunction(const QString& callable, const QVariantLi
         return QVariant();
     }
 
-    // ScriptEffectWithSettings supplies its edited parameter values as the
-    // final QVariantList. Expand that list into ordinary positional arguments.
-    QVariantList positionalValues = args;
-    if (!positionalValues.isEmpty() && positionalValues.last().type() == QVariant::List) {
-        const QVariantList settings = positionalValues.takeLast().toList();
-        for (const QVariant& setting : settings)
-            positionalValues.append(setting);
-    }
-
     py::object signature = py::module_::import("inspect").attr("signature")(pyFunc);
     py::list parameterValues = py::list(signature.attr("parameters").attr("values")());
     py::object typeHints = py::dict();
@@ -878,8 +869,8 @@ QVariant ScriptModelImpl::callFunction(const QString& callable, const QVariantLi
     catch (const py::error_already_set&) { PyErr_Clear(); }
 
     py::list pyArgs;
-    for (int i = 0; i < positionalValues.size(); ++i) {
-        const QVariant& value = positionalValues[i];
+    for (int i = 0; i < args.size(); ++i) {
+        const QVariant& value = args[i];
         py::object converted;
         if (value.type() == QVariant::String && value.toString() == QStringLiteral("__PY_NONE__"))
             converted = py::none();
