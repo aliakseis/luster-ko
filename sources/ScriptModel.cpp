@@ -1,4 +1,4 @@
-﻿#include "ScriptModel.h"
+#include "ScriptModel.h"
 
 #include "datasingleton.h"
 
@@ -327,6 +327,95 @@ py::object convertQVariantToPyObject(const QVariant& var)
     }
     // Fallback: convert to string.
     return py::cast(var.toString().toStdString());
+}
+
+// typing.Optional[T] and T | None expose NoneType in get_args(), not
+// an actual None object. Literal[..., None], on the other hand, contains
+// an actual None value. Accept both representations.
+bool isNoneAnnotation(py::handle value)
+{
+    return value.is_none() ||
+        (PyType_Check(value.ptr()) &&
+         value.ptr() == reinterpret_cast<PyObject*>(Py_TYPE(Py_None)));
+}
+
+// Extract Literal/Enum choices from a resolved Python annotation. Optional
+// wrappers are unwrapped and represented by an explicit None choice.
+void extractChoiceAnnotation(const py::object& annotation, ParameterInfo& param)
+{
+    if (annotation.is_none())
+        return;
+
+    py::module_ typing = py::module_::import("typing");
+    py::object getOrigin = typing.attr("get_origin");
+    py::object getArgs = typing.attr("get_args");
+    py::object origin = getOrigin(annotation);
+    py::tuple args = getArgs(annotation).cast<py::tuple>();
+
+    // Handle Optional[T], T | None, and Literal[..., None].
+    if (origin.ptr() != Py_None && args.size() > 0)
+    {
+        bool hasNone = false;
+        py::list nonNone;
+        for (py::handle arg : args)
+        {
+            if (isNoneAnnotation(arg))
+                hasNone = true;
+            else
+                nonNone.append(arg);
+        }
+
+        if (hasNone)
+            param.allowsNone = true;
+
+        if (origin.equal(typing.attr("Literal")))
+        {
+            for (py::handle value : args)
+            {
+                if (value.is_none())
+                    continue;
+                param.choices.append(QString::fromStdString(py::str(value).cast<std::string>()));
+            }
+            if (!param.choices.isEmpty())
+                return;
+        }
+        else if (hasNone && py::len(nonNone) == 1)
+        {
+            extractChoiceAnnotation(nonNone[0].cast<py::object>(), param);
+            return;
+        }
+    }
+
+    // A direct Literal[...] annotation.
+    if (origin.equal(typing.attr("Literal")))
+    {
+        for (py::handle value : args)
+        {
+            if (!value.is_none())
+                param.choices.append(QString::fromStdString(py::str(value).cast<std::string>()));
+            else
+                param.allowsNone = true;
+        }
+        return;
+    }
+
+    // Python Enum subclasses: present member names, not their underlying values.
+    try
+    {
+        py::module_ enumModule = py::module_::import("enum");
+        if (py::isinstance<py::type>(annotation) &&
+            PyObject_IsSubclass(annotation.ptr(), enumModule.attr("Enum").ptr()) == 1)
+        {
+            py::dict members = annotation.attr("__members__");
+            for (auto item : members)
+                param.choices.append(QString::fromStdString(py::str(item.first).cast<std::string>()));
+            param.enumChoices = !param.choices.isEmpty();
+        }
+    }
+    catch (const py::error_already_set&)
+    {
+        PyErr_Clear();
+    }
 }
 
 // Helper structure for docstring parameter info.
@@ -667,8 +756,24 @@ void ScriptModelImpl::loadScript(ScriptModel* model, const QString& path)
                 param.kind = QString::fromStdString(py::str(paramObj.attr("kind")).cast<std::string>());
 
                 py::object def = paramObj.attr("default");
-                if (!def.is_none() && def.ptr() != param_empty.ptr()) {
-                    param.defaultValue = QString::fromStdString(py::str(def).cast<std::string>());
+                if (def.ptr() != param_empty.ptr())
+                {
+                    param.hasDefault = true;
+                    if (def.is_none())
+                        param.defaultValue = QStringLiteral("__PY_NONE__");
+                    else
+                    {
+                        try
+                        {
+                            py::module_ enumModule = py::module_::import("enum");
+                            if (py::hasattr(def, "name") && py::hasattr(def, "value") &&
+                                py::isinstance(def, enumModule.attr("Enum")))
+                                param.defaultValue = QString::fromStdString(py::str(def.attr("name")).cast<std::string>());
+                            else
+                                param.defaultValue = QString::fromStdString(py::str(def).cast<std::string>());
+                        }
+                        catch (const py::error_already_set&) { PyErr_Clear(); }
+                    }
                 }
 
                 // Prefer the resolved annotation.  For a normal type this
@@ -697,6 +802,9 @@ void ScriptModelImpl::loadScript(ScriptModel* model, const QString& path)
                     param.annotation = QString::fromStdString(
                         py::str(ann).cast<std::string>());
                 }
+
+                if (resolvedAnn.ptr() != param_empty.ptr())
+                    extractChoiceAnnotation(resolvedAnn, param);
 
                 QString qParamName = QString::fromStdString(paramName);
                 auto it = docInfo.second.find(qParamName);
@@ -754,9 +862,63 @@ QVariant ScriptModelImpl::callFunction(const QString& callable, const QVariantLi
         return QVariant();
     }
 
-    py::list pyArgs(args.size());
-    for (int i = 0; i < args.size(); ++i) {
-        pyArgs[i] = convertQVariantToPyObject(args[i]);
+    // ScriptEffectWithSettings supplies its edited parameter values as the
+    // final QVariantList. Expand that list into ordinary positional arguments.
+    QVariantList positionalValues = args;
+    if (!positionalValues.isEmpty() && positionalValues.last().type() == QVariant::List) {
+        const QVariantList settings = positionalValues.takeLast().toList();
+        for (const QVariant& setting : settings)
+            positionalValues.append(setting);
+    }
+
+    py::object signature = py::module_::import("inspect").attr("signature")(pyFunc);
+    py::list parameterValues = py::list(signature.attr("parameters").attr("values")());
+    py::object typeHints = py::dict();
+    try { typeHints = py::module_::import("typing").attr("get_type_hints")(pyFunc); }
+    catch (const py::error_already_set&) { PyErr_Clear(); }
+
+    py::list pyArgs;
+    for (int i = 0; i < positionalValues.size(); ++i) {
+        const QVariant& value = positionalValues[i];
+        py::object converted;
+        if (value.type() == QVariant::String && value.toString() == QStringLiteral("__PY_NONE__"))
+            converted = py::none();
+        else
+            converted = convertQVariantToPyObject(value);
+
+        // For Enum-annotated parameters, the UI stores the member name.
+        if (i < py::len(parameterValues) && py::isinstance<py::dict>(typeHints)) {
+            py::object parameter = parameterValues[i];
+            std::string parameterName = py::str(parameter.attr("name")).cast<std::string>();
+            py::dict hints = typeHints.cast<py::dict>();
+            py::str key(parameterName);
+            if (hints.contains(key)) {
+                py::object annotation = hints[key];
+                py::object origin = py::module_::import("typing").attr("get_origin")(annotation);
+                if (!origin.is_none()) {
+                    py::tuple unionArgs = py::module_::import("typing").attr("get_args")(annotation).cast<py::tuple>();
+                    for (py::handle arg : unionArgs) {
+                        if (isNoneAnnotation(arg)) continue;
+                        if (py::isinstance<py::type>(arg) &&
+                            PyObject_IsSubclass(arg.ptr(), py::module_::import("enum").attr("Enum").ptr()) == 1) {
+                            annotation = py::reinterpret_borrow<py::object>(arg);
+                            break;
+                        }
+                    }
+                }
+                if (!converted.is_none() && py::isinstance<py::str>(converted) &&
+                    py::isinstance<py::type>(annotation)) {
+                    py::object enumBase = py::module_::import("enum").attr("Enum");
+                    if (PyObject_IsSubclass(annotation.ptr(), enumBase.ptr()) == 1) {
+                        py::dict members = annotation.attr("__members__");
+                        py::str memberName = converted.cast<py::str>();
+                        if (members.contains(memberName))
+                            converted = members[memberName];
+                    }
+                }
+            }
+        }
+        pyArgs.append(converted);
     }
 
     py::dict pyKwargs;

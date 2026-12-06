@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QVariant>
+#include <QStringList>
 
 struct ParameterInfo {
     QString name;
@@ -9,7 +10,11 @@ struct ParameterInfo {
     QString kind; // POSITIONAL_OR_KEYWORD etc.
     QString description;
     QVariant defaultValue;
-    QString annotation; // for example <class 'float'>,<class 'numpy.ndarray'>
+    QString annotation; // Python annotation representation
+    QStringList choices; // Literal values or Enum member names
+    bool enumChoices = false;
+    bool allowsNone = false;
+    bool hasDefault = false;
 };
 
 struct FunctionInfo {

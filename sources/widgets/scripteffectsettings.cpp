@@ -6,6 +6,7 @@
 #include <QDoubleSpinBox>
 #include <QCheckBox>
 #include <QLineEdit>
+#include <QComboBox>
 #include <QSpacerItem>
 
 ScriptEffectSettings::ScriptEffectSettings(const FunctionInfo& functionInfo, QVariantList& effectSettings, QWidget* parent /*= 0*/)
@@ -26,7 +27,34 @@ ScriptEffectSettings::ScriptEffectSettings(const FunctionInfo& functionInfo, QVa
 
         std::function<void(QVariant&, bool)> dxLambda;
 
-        if (annotationLower.contains("int")) {
+        if (!param.choices.isEmpty()) {
+            QComboBox* combo = new QComboBox(this);
+            for (const QString& choice : param.choices)
+                combo->addItem(choice, choice);
+            if (param.allowsNone)
+                combo->addItem(QStringLiteral("None"), QStringLiteral("__PY_NONE__"));
+
+            int selected = -1;
+            if (param.hasDefault) {
+                const QString defaultValue = param.defaultValue.toString();
+                selected = combo->findData(defaultValue);
+            }
+            if (selected < 0 && combo->count() > 0)
+                selected = 0;
+            combo->setCurrentIndex(selected);
+            control = combo;
+            dxLambda = [combo](QVariant& var, bool save) {
+                if (save)
+                    var = combo->currentData();
+                else {
+                int index = combo->findData(var);
+                if (index >= 0) combo->setCurrentIndex(index);
+                }
+            };
+            connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+                    this, &ScriptEffectSettings::parametersChanged);
+        }
+        else if (annotationLower.contains("int")) {
             QSpinBox* spinBox = new QSpinBox(this);
             spinBox->setRange(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
             spinBox->setValue(param.defaultValue.isValid() ? param.defaultValue.toInt() : 0);
