@@ -261,6 +261,16 @@ ImageArea
 └── Grayscale Markup
 ```
 
+### Markup Layer Encoding (`Grayscale8`)
+
+The markup layer is stored as a single-channel `uint8` (`QImage::Format_Grayscale8`) array. Pixel intensity values map to three distinct markup states:
+
+| Value Range (Hex) | Value Range (Dec) | Recommended Value | Visual Representation | Typical Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| `0x00` – `0x3F` | `0` – `63` | `0x00` (`0`) | **Secondary Color** | Background hints, exclusion zones, negative masks |
+| `0x40` – `0xBF` | `64` – `191` | `0x80` (`128`) | **Primary Color** | Foreground objects, contours, selection masks |
+| `0xC0` – `0xFF` | `192` – `255` | `0xFF` (`255`) | **Transparent (No Markup)** | Empty / unannotated areas (default background) |
+
 ---
 
 # Detecting Markup Support
