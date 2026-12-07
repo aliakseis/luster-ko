@@ -880,9 +880,8 @@ QVariant ScriptModelImpl::callFunction(const QString& callable, const QVariantLi
         // For Enum-annotated parameters, the UI stores the member name.
         if (i < py::len(parameterValues) && py::isinstance<py::dict>(typeHints)) {
             py::object parameter = parameterValues[i];
-            std::string parameterName = py::str(parameter.attr("name")).cast<std::string>();
             py::dict hints = typeHints.cast<py::dict>();
-            py::str key(parameterName);
+            py::str key(parameter.attr("name"));
             if (hints.contains(key)) {
                 py::object annotation = hints[key];
                 py::object origin = py::module_::import("typing").attr("get_origin")(annotation);
