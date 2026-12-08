@@ -23,7 +23,33 @@ luster-ko is distributed under the [MIT license](http://www.opensource.org/licen
 Python scripting
 ----------------
 
-Users can write Python functions that are automatically exposed in the app’s menus once loaded.
+Users can write Python functions that are automatically exposed in the app’s menus once loaded:
+
+### 1. Tools for Working with Screenshots and Documentation
+Simple image editors are most often opened for quick edits to screenshots. Plugins can handle 90% of these tasks with a single click:
+*	Smart Data Redaction: Select an area containing a password, card number, or face, and the plugin will apply pixelation, a strong Gaussian blur, or fill the area with a background color.
+*	Automatic Step Numbering: Click anywhere on the canvas to automatically add numbered circles (1, 2, 3...)—perfect for creating step-by-step instructions.
+*	Auto-cropping: Automatically remove solid-colored margins around an object or screenshot.
+*	Image Stitching: Quickly combine multiple images into a single long vertical screenshot or a grid (collage).
+### 2. Advanced Processing and Color Correction (via OpenCV / Pillow)
+Features that are notably absent from standard MS Paint can be easily added with just a few dozen lines of code:
+*	Filters and Effects: Apply vignettes, sepia tones, sharpening, noise reduction, or stylize images to look like pencil sketches or comic book art.
+*	Auto-correction: Perform histogram equalization, automatic white balance adjustment, and contrast optimization.
+*	Background Removal: Integrate with the `rembg` library to cut an object out of an image with the press of a button.
+*	Batch Processing: A plugin that takes a folder of images, applies a specific set of edits (resizing, watermarking, filters, etc.) to all of them, and saves the results.
+### 3. Procedural Graphics and Pattern Generation
+Using NumPy and Pillow, it is easy to create elements that would be time-consuming to draw by hand:
+*	Texture and noise generators: Perlin noise, dithered gradients, and patterns such as grids, polka dots, or honeycombs.
+*	Fractals and mathematical graphics: generating Mandelbrot sets, spirographs, or Bézier curves based on specific formulas.
+*	Seamless textures: a plugin that shifts an image by half its width and height and smoothly blends the seams—a highly useful feature for game development.
+### 4. Tools for Pixel Art and Game Development
+By adding support for grids and non-aliased (nearest-neighbor) scaling, plugins can transform the editor into an excellent tool for indie developers:
+*	Palette quantization: reducing the number of colors on the canvas to a specific limit (e.g., to match the style of retro consoles like the NES or Game Boy).
+*	Normal map generator: converting a grayscale height map into a normal map for use in 3D engines.
+*	Sprite sheet processing: splitting a regular grid of frames into individual files, or conversely, combining a collection of separate sprites into a single sprite atlas.
+### 5. Utilities for Developers and Designers
+*	OCR (Optical Character Recognition): integration with tools like pytesseract or EasyOCR, allowing users to select a portion of an image and copy any text found within it directly to the clipboard.
+*	QR code and barcode generator: entering a link or data into a plugin dialog to generate a code and insert it directly onto the canvas. •	Export to ASCII art or C arrays: convert an image into text-based graphics or an array of bytes for use with microcontrollers (Arduino, ESP32) and OLED displays.
 
 ## Getting Started
 ### 1. Install / Build
